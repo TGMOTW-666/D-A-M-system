@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D-A-M-system 数据查询模块功能图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f4f6f9;
+    color: #1f2933;
+    padding: 28px 20px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 6px; }
+  .subtitle { text-align: center; color: #52606d; font-size: 13px; margin-bottom: 22px; }
+
+  .root {
+    background: #1f3a5f;
+    color: #fff;
+    border-radius: 10px;
+    padding: 16px 20px;
+    text-align: center;
+    box-shadow: 0 3px 10px rgba(31,58,95,.25);
+  }
+  .root .name { font-size: 18px; font-weight: 700; }
+  .root .desc { font-size: 12.5px; opacity: .88; margin-top: 5px; line-height: 1.6; }
+
+  .link-vertical { width: 2px; height: 18px; background: #9aa5b1; margin: 0 auto; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 620px)  { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    border-top: 4px solid #52606d;
+    box-shadow: 0 2px 8px rgba(31,41,51,.10);
+    padding: 14px 14px 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .card .tag {
+    align-self: flex-start;
+    font-size: 11px;
+    color: #fff;
+    border-radius: 4px;
+    padding: 2px 8px;
+    margin-bottom: 8px;
+  }
+  .card h3 { font-size: 15px; margin-bottom: 8px; }
+  .card ul { list-style: none; }
+  .card li {
+    font-size: 12.5px;
+    line-height: 1.55;
+    padding: 4px 0 4px 14px;
+    position: relative;
+    color: #333f48;
+  }
+  .card li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    color: #7b8794;
+  }
+  .card .code {
+    display: inline-block;
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    background: #eef2f7;
+    color: #1f3a5f;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin: 0 1px;
+  }
+
+  .query   { border-top-color: #2b6cb0; } .query .tag   { background: #2b6cb0; }
+  .record  { border-top-color: #2f855a; } .record .tag  { background: #2f855a; }
+  .result  { border-top-color: #dd6b20; } .result .tag  { background: #dd6b20; }
+  .stat    { border-top-color: #b7791f; } .stat .tag    { background: #b7791f; }
+  .data    { border-top-color: #6b46c1; } .data .tag    { background: #6b46c1; }
+  .menu    { border-top-color: #4c51bf; } .menu .tag    { background: #4c51bf; }
+
+  .data-layer {
+    margin-top: 18px;
+    background: #fff;
+    border: 1px dashed #9aa5b1;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .data-layer .dl-title { font-size: 13px; font-weight: 700; color: #52606d; margin-bottom: 10px; }
+  .data-files { display: flex; flex-wrap: wrap; gap: 14px; }
+  .file-box {
+    flex: 1 1 280px;
+    background: #f0f4f8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  .file-box .fname { font-weight: 700; color: #1f3a5f; margin-bottom: 3px; }
+  .file-box code {
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    background: #e4ebf3;
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+
+  .notes {
+    margin-top: 18px;
+    background: #fffbea;
+    border-left: 4px solid #e0a800;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12.5px;
+    line-height: 1.75;
+    color: #5b4a00;
+  }
+  .notes b { color: #1f2933; }
+  .notes ul { margin: 6px 0 0 18px; }
+  .notes li { margin: 2px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>D-A-M-system 宿舍进出信息管理系统 · 数据查询模块功能图</h1>
+  <div class="subtitle">M1 设计阶段成果 ｜ 模块负责人：Haoxin Guo ｜ 核心数据组织：单链表 ｜ 数据来源：students.txt、records.txt</div>
+
+  <!-- 根模块 -->
+  <div class="root">
+    <div class="name">数据查询模块（菜单入口 queryMenu）</div>
+    <div class="desc">以学号、姓名、宿舍号、日期、在寝状态为索引查询学生与进出记录；支持多条件组合、结果排序、分页查看、导出与统计，无结果时给出“未找到”提示</div>
+  </div>
+  <div class="link-vertical"></div>
+
+  <!-- 一级功能子模块 -->
+  <div class="grid">
+
+    <!-- 1 学生信息查询 -->
+    <div class="card query">
+      <span class="tag">查询索引</span>
+      <h3>① 学生信息查询</h3>
+      <ul>
+        <li>按学号精确查询</li>
+        <li>按姓名模糊查询（姓名含关键字即命中）</li>
+        <li>按学号前缀查询（如 <span class="code">2023</span>）</li>
+        <li>按宿舍号查询（整间宿舍名单）</li>
+        <li>按性别查询</li>
+        <li>宿舍号 + 性别组合查询</li>
+        <li>命中 0 条时提示“未找到…”，并输出命中条数</li>
+      </ul>
+    </div>
+
+    <!-- 2 进出记录查询 -->
+    <div class="card record">
+      <span class="tag">查询索引</span>
+      <h3>② 进出记录查询</h3>
+      <ul>
+        <li>按学号查询该生全部进出记录，并显示最近一次</li>
+        <li>按日期范围查询（<span class="code">yyyy-mm-dd</span>，闭区间，含起止日）</li>
+        <li>在寝状态查询：取每人最后一条记录判断在寝 / 外出</li>
+        <li>无记录的学生单独标注“无记录”</li>
+        <li>日期格式校验，结束日期早于开始日期时报错</li>
+      </ul>
+    </div>
+
+    <!-- 3 结果集与排序 -->
+    <div class="card result">
+      <span class="tag">结果处理</span>
+      <h3>③ 结果集与排序</h3>
+      <ul>
+        <li>查询结果存入结果集链表（只存指针，不拷贝学生数据）</li>
+        <li>按学号做链表插入排序（只改指针，不新建结点）</li>
+        <li>分页查看：每页 10 条，回车翻页，输入 <span class="code">q</span> 退出</li>
+        <li>导出为文本文件 <span class="code">query_result.txt</span>（带 UTF-8 BOM）</li>
+        <li>可回看“上一次查询结果”</li>
+      </ul>
+    </div>
+
+    <!-- 4 统计分析 -->
+    <div class="card stat">
+      <span class="tag">统计</span>
+      <h3>④ 统计分析</h3>
+      <ul>
+        <li>按宿舍统计：总人数、在寝、外出、无记录</li>
+        <li>全局汇总：宿舍数、学生总数、在寝/外出/无记录人数</li>
+        <li>在寝状态严格按每人最后一条记录判定</li>
+        <li>宿舍统计去重输出，每个宿舍只出现一次</li>
+      </ul>
+    </div>
+
+    <!-- 5 数据加载与链表 -->
+    <div class="card data">
+      <span class="tag">数据组织</span>
+      <h3>⑤ 数据加载与链表</h3>
+      <ul>
+        <li>学生链表 <span class="code">StudentNode</span>：学号/姓名/性别/宿舍号/联系电话</li>
+        <li>记录链表 <span class="code">RecordNode</span>：学号/姓名/类型/日期/时间</li>
+        <li>每个链表保存 head、tail、count，尾插法 O(1)</li>
+        <li>从 <span class="code">students.txt</span>、<span class="code">records.txt</span> 读入；文件缺失时提示并置空</li>
+        <li>顺序查找（链表遍历），结果为指针引用</li>
+      </ul>
+    </div>
+
+    <!-- 6 菜单交互 -->
+    <div class="card menu">
+      <span class="tag">交互层</span>
+      <h3>⑥ 菜单交互与输入校验</h3>
+      <ul>
+        <li>查询子菜单循环显示，直到选 0 返回上级菜单</li>
+        <li>菜单项 1~14 + 0，覆盖全部查询功能</li>
+        <li>输入非数字时清状态并重新提示，不会死循环</li>
+        <li>条件输入 <span class="code">*</span> 表示该条件不限</li>
+        <li>结果导出前检查文件是否已存在，确认后才覆盖</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- 数据文件层 -->
+  <div class="data-layer">
+    <div class="dl-title">与其他模块的接口 / 数据来源</div>
+    <div class="data-files">
+      <div class="file-box">
+        <div class="fname">students.txt（学生信息）</div>
+        每行 5 个字段，空格分隔：<br>
+        <code>学号 姓名 性别 宿舍号 联系电话</code><br>
+        例：<code>20230001 郭明 男 3-502 13800000001</code>
+      </div>
+      <div class="file-box">
+        <div class="fname">records.txt（进出记录）</div>
+        每行 5 个字段，空格分隔：<br>
+        <code>学号 姓名 类型 日期 时间</code><br>
+        例：<code>20230001 郭明 进楼 2026-12-10 08:15</code>
+      </div>
+      <div class="file-box">
+        <div class="fname">模块接口</div>
+        主程序调用：<code>queryMenu(students, records)</code><br>
+        传入已加载的 <code>StudentList</code> / <code>RecordList</code>，<br>
+        本模块不修改数据，只读与输出。
+      </div>
+    </div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="notes">
+    <b>M1 设计说明：</b>
+    <ul>
+      <li><b>职责边界：</b>本模块只负责“查”，学生登记、进出录入、数据修改由其他组员负责；查询只读数据，不写回 students.txt / records.txt。</li>
+      <li><b>为什么用单链表：</b>课程要求核心数据用单链表；查询以顺序查找为主，链表遍历成本可接受，且尾插法建表 O(1)。</li>
+      <li><b>排序：</b>查询结果集按学号升序，用链表插入排序，只调整结点指针，不复制数据、不改变原链表顺序。</li>
+      <li><b>返回约定：</b>所有查询先给出命中条数；0 条明确输出“未找到…”，不打印空表头。</li>
+      <li><b>后续对接（M2）：</b>查询模块与主程序共用 <code>StudentNode</code> / <code>RecordNode</code> 结构定义，接口函数在主菜单中占一个入口。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
