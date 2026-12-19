@@ -1,11 +1,12 @@
 // 数据存储模块自测程序（M2）
-// 编译：g++ -std=c++17 -Wall -Wextra -I src src/RecordList.cpp src/FileStorage.cpp tests/storage_test.cpp -o build/storage_test.exe
-// 运行：在仓库根目录执行 build/storage_test.exe
+// 编译（在仓库根目录）：g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 -I M2/src M2/src/RecordList.cpp M2/src/FileStorage.cpp M2/tests/storage_test.cpp -o build/storage_test.exe
+// 运行（在仓库根目录）：build/storage_test.exe
 
 #include "storage.h"
 
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 #ifdef _WIN32
@@ -30,6 +31,12 @@ void check(const std::string& name, bool ok) {
 void writeFile(const std::string& path, const std::string& content) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << content;
+}
+
+std::string readFile(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)),
+                       std::istreambuf_iterator<char>());
 }
 
 Record makeRecord() {
@@ -116,6 +123,19 @@ int main() {
         }
         check("回读内容与链表一致", same && a == nullptr && b == nullptr);
         check("重复保存到同一路径", saveToFile("build/storage_roundtrip.csv", list));
+
+        std::string saved = readFile("build/storage_roundtrip.csv");
+        check("保存文件无 UTF-8 BOM",
+              !(saved.size() >= 3 &&
+                static_cast<unsigned char>(saved[0]) == 0xEF &&
+                static_cast<unsigned char>(saved[1]) == 0xBB &&
+                static_cast<unsigned char>(saved[2]) == 0xBF));
+        check("保存文件首行是固定表头",
+              saved.compare(0, std::string(kDataFileHeader).size(), kDataFileHeader) == 0 &&
+              saved.size() > std::string(kDataFileHeader).size() &&
+              saved[std::string(kDataFileHeader).size()] == '\n');
+        check("保存文件只使用 LF 换行", saved.find('\r') == std::string::npos);
+        check("保存文件最后一行以换行结束", !saved.empty() && saved.back() == '\n');
     }
 
     // 3. 空文件、只有表头、表头错误、文件不存在、带 BOM
@@ -143,6 +163,73 @@ int main() {
         writeFile("build/bom.csv", bomContent);
         check("带 UTF-8 BOM 的文件可加载",
               loadFromFile("build/bom.csv", list, ok, bad) && ok == 1 && bad == 0);
+
+        check("文件不存在时清空链表并归零计数",
+              !loadFromFile("build/does_not_exist.csv", list, ok, bad) &&
+              list.count == 0 && ok == 0 && bad == 0);
+    }
+
+    // 3b. CSV 解析与行号边界
+    {
+        const std::string nameRow =
+            "R0001,250070,  \"金坚强\"  ,男,经济学院,7栋,209,进,2026-12-01 07:02,\"带,逗号\",陈静";
+        writeFile("build/csv_spaces.csv", std::string(kDataFileHeader) + "\n" + nameRow + "\n");
+
+        RecordList list;
+        int ok = -1;
+        int bad = -1;
+        bool loaded = loadFromFile("build/csv_spaces.csv", list, ok, bad);
+        check("引号前后有空格的行可加载", loaded && ok == 1 && bad == 0 && list.count == 1);
+        check("引号字段内容正确保留",
+              list.head != nullptr && list.head->data.name == "金坚强" &&
+              list.head->data.reason == "带,逗号");
+
+        writeFile("build/crlf.csv",
+                  std::string(kDataFileHeader) + "\r\n" +
+                  "R0001,250070,金坚强,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\r\n");
+        check("CRLF 换行的文件可加载",
+              loadFromFile("build/crlf.csv", list, ok, bad) &&
+              ok == 1 && bad == 0 && list.head != nullptr &&
+              list.head->data.name == "金坚强");
+
+        writeFile("build/bad_quote_extra.csv",
+                  std::string(kDataFileHeader) + "\n" +
+                  "R0001,250070,\"金坚强\"x,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\n");
+        check("闭合引号后有多余字符按错误行跳过",
+              loadFromFile("build/bad_quote_extra.csv", list, ok, bad) &&
+              ok == 0 && bad == 1 && list.count == 0);
+
+        writeFile("build/bad_quote_open.csv",
+                  std::string(kDataFileHeader) + "\n" +
+                  "R0001,250070,\"金坚强,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\n");
+        check("引号没有闭合按错误行跳过",
+              loadFromFile("build/bad_quote_open.csv", list, ok, bad) &&
+              ok == 0 && bad == 1 && list.count == 0);
+
+        // 表头第 1 行，空行也占行号：合法行是第 3 行，错误行是第 5 行
+        writeFile("build/blank_lines.csv",
+                  std::string(kDataFileHeader) + "\n\n" +
+                  "R0001,250070,金坚强,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\n\n" +
+                  "R0002,250071,金坚强,未知,经济学院,7栋,209,进,2026-12-01 07:03,,陈静\n");
+        loaded = loadFromFile("build/blank_lines.csv", list, ok, bad);
+        check("空行跳过且错误行号按物理行计算",
+              loaded && ok == 1 && bad == 1 &&
+              readFile("errors.log").compare(0, 2, "5\t") == 0);
+
+        // 第一条 R0001 校验失败，不能占用编号；后面的合法 R0001 应正常加载
+        writeFile("build/dup_after_invalid.csv",
+                  std::string(kDataFileHeader) + "\n" +
+                  "R0001,250070,,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\n" +
+                  "R0001,250070,金坚强,男,经济学院,7栋,209,进,2026-12-01 07:02,,陈静\n");
+        loaded = loadFromFile("build/dup_after_invalid.csv", list, ok, bad);
+        check("错误行不占用记录编号",
+              loaded && ok == 1 && bad == 1 && list.count == 1 &&
+              list.head != nullptr && list.head->data.name == "金坚强");
+
+        RecordList empty;
+        check("保存空链表返回 true", saveToFile("build/empty_save.csv", empty));
+        check("保存空链表只有表头一行",
+              readFile("build/empty_save.csv") == std::string(kDataFileHeader) + "\n");
     }
 
     // 4. 错误样例文件 + errors.log
@@ -150,7 +237,7 @@ int main() {
         RecordList list;
         int ok = -1;
         int bad = -1;
-        bool loaded = loadFromFile("tests/data/records_errors.csv", list, ok, bad);
+        bool loaded = loadFromFile("M2/tests/data/records_errors.csv", list, ok, bad);
 
         check("错误样例加载返回 true", loaded);
         check("错误样例成功 12 行", ok == 12);

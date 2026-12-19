@@ -1,12 +1,18 @@
 #include "FileStorage.h"
 
 #include <cstddef>
-#include <filesystem>
+#include <cstdio>
 #include <fstream>
 #include <string>
-#include <system_error>
 #include <unordered_set>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 const char* const kDataFilePath = "data/records.csv";
 const char* const kDataFileHeader =
@@ -135,11 +141,14 @@ std::string quoteValue(const std::string& s) {
     return "\"" + s + "\"";
 }
 
-// 按 CSV 规则切分一行，支持双引号包裹和 "" 转义；字段首尾空格去掉
+// 按 CSV 规则切分一行，支持双引号包裹和 "" 转义；字段首尾空格去掉。
+// 引号必须包住整个字段（引号前允许有首尾空格），闭合引号后只能是空格或逗号。
 bool parseCsvLine(const std::string& line, std::vector<std::string>& fields) {
     fields.clear();
     std::string cur;
     bool inQuotes = false;
+    bool fieldStart = true; // 当前字段还没有非空白内容
+    bool closedQuote = false; // 当前字段的闭合引号已经读入
 
     for (std::size_t i = 0; i < line.size(); ++i) {
         char c = line[i];
@@ -150,17 +159,28 @@ bool parseCsvLine(const std::string& line, std::vector<std::string>& fields) {
                     ++i; // 跳过转义的第二个引号
                 } else {
                     inQuotes = false;
+                    closedQuote = true;
                 }
             } else {
                 cur += c;
             }
-        } else if (c == '"' && cur.empty()) {
-            inQuotes = true; // 字段以引号开头
         } else if (c == ',') {
             fields.push_back(trim(cur));
             cur.clear();
+            fieldStart = true;
+            closedQuote = false;
+        } else if (c == '"' && fieldStart) {
+            inQuotes = true; // 跳过字段前导空格后以引号开头
+            fieldStart = false;
+        } else if (closedQuote) {
+            if (c != ' ' && c != '\t') {
+                return false; // 闭合引号后出现多余字符
+            }
+        } else if (fieldStart && (c == ' ' || c == '\t')) {
+            // 字段前导空格不写入内容，和读取时要去掉首尾空格的规则一致
         } else {
             cur += c;
+            fieldStart = false;
         }
     }
 
@@ -445,30 +465,24 @@ bool saveToFile(const std::string& path, const RecordList& list) {
     out.flush();
     if (!out.good()) {
         out.close();
-        std::error_code removeError;
-        std::filesystem::remove(tmpPath, removeError);
+        std::remove(tmpPath.c_str());
         return false;
     }
     out.close();
     if (out.fail()) {
-        std::error_code removeError;
-        std::filesystem::remove(tmpPath, removeError);
+        std::remove(tmpPath.c_str());
         return false;
     }
 
-    // 用临时文件替换目标文件。某些平台上 rename 不能覆盖已存在的文件，
-    // 这时先删掉旧文件再重试。
-    std::error_code ec;
-    std::filesystem::rename(tmpPath, path, ec);
-    if (ec) {
-        std::error_code removeError;
-        std::filesystem::remove(path, removeError);
-        std::filesystem::rename(tmpPath, path, ec);
-        if (ec) {
-            std::error_code cleanupError;
-            std::filesystem::remove(tmpPath, cleanupError);
-            return false;
-        }
+    // 用临时文件原子替换目标文件；替换失败时保留原文件，只清理临时文件。
+#ifdef _WIN32
+    bool replaced = MoveFileExA(tmpPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    bool replaced = std::rename(tmpPath.c_str(), path.c_str()) == 0;
+#endif
+    if (!replaced) {
+        std::remove(tmpPath.c_str());
+        return false;
     }
     return true;
 }
