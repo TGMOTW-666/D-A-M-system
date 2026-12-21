@@ -328,6 +328,30 @@ void writeErrorsLog(const std::vector<RowError>& errors) {
 
 } // namespace
 
+bool validateRecord(const Record& rec, std::string& message) {
+    std::vector<std::string> fields(11);
+    fields[0] = rec.recordId;
+    fields[1] = rec.studentId;
+    fields[2] = rec.name;
+    fields[3] = rec.gender;
+    fields[4] = rec.college;
+    fields[5] = rec.building;
+    fields[6] = rec.room;
+    fields[7] = rec.type;
+    fields[8] = rec.time;
+    fields[9] = rec.reason;
+    fields[10] = rec.dutyPerson;
+
+    std::string code;
+    std::string desc;
+    if (!validateFields(fields, code, desc)) {
+        message = code + " " + desc;
+        return false;
+    }
+    message.clear();
+    return true;
+}
+
 bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& badRows) {
     okRows = 0;
     badRows = 0;

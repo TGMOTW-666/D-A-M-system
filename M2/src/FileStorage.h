@@ -16,6 +16,10 @@ extern const char* const kDataFileHeader;
 // 成功/跳过的数据行数通过 okRows、badRows 带回；错误行写入当前目录 errors.log。
 bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& badRows);
 
+// 校验一条记录的字段，不检查编号是否重复。
+// 不合法时返回 false，message 为“错误码 + 原因”；合法时 message 清空。
+bool validateRecord(const Record& rec, std::string& message);
+
 // 把链表按当前顺序保存为 CSV 文件（UTF-8 无 BOM、LF 换行）。
 // 先写临时文件，成功后再替换目标文件；失败返回 false 且不破坏原文件。
 bool saveToFile(const std::string& path, const RecordList& list);

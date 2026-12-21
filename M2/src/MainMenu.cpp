@@ -1,6 +1,7 @@
 #include "MainMenu.h"
 
 #include "DataSearch.h"
+#include "RecordMenu.h"
 
 #include <iostream>
 #include <sstream>
@@ -41,8 +42,9 @@ int readChoice() {
 void showMainMenu() {
     std::cout << "\n========== 宿舍进出信息管理系统 ==========\n";
     std::cout << "  1. 按姓名查询\n";
-    std::cout << "  2. 保存\n";
-    std::cout << "  3. 另存为\n";
+    std::cout << "  2. 记录管理\n";
+    std::cout << "  3. 保存\n";
+    std::cout << "  4. 另存为\n";
     std::cout << "  0. 退出\n";
     std::cout << "请选择：";
 }
@@ -85,6 +87,8 @@ void mainMenu(RecordList& records, std::string& dataPath, bool& modified) {
         } else if (choice == 1) {
             dataSearchMenu(records);
         } else if (choice == 2) {
+            recordManageMenu(records, modified);
+        } else if (choice == 3) {
             if (saveToFile(dataPath, records)) {
                 modified = false;
                 std::cout << "保存成功：" << dataPath << "\n";
@@ -92,7 +96,7 @@ void mainMenu(RecordList& records, std::string& dataPath, bool& modified) {
                 std::cout << "保存失败：" << dataPath << "\n";
                 std::cout << "请检查目录是否存在以及是否有写入权限。\n";
             }
-        } else if (choice == 3) {
+        } else if (choice == 4) {
             std::string newPath;
             std::cout << "请输入另存为路径（回车取消）：";
             if (!std::getline(std::cin, newPath)) {
