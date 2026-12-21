@@ -1,8 +1,9 @@
 // ============================================================
-//  D-A-M-system 数据搜索模块（M2 阶段：按姓名查找）
+//  D-A-M-system 数据搜索模块（M2 阶段：按姓名查找 + 按学号查找学生）
 //
-//  依据 M1《数据查询功能模块图》实现其中"按姓名查询"一条：
+//  依据 M1《数据查询功能模块图》实现其中"按姓名查询"和"按学号查询"两条：
 //    * 姓名模糊匹配：姓名中包含输入的关键字即命中
+//    * 按学号查找学生：学号精确匹配，列出该生基本信息、全部进出记录和最近一次记录
 //    * 查询结果用结果集链表保存，只存指向原链表结点的指针，不复制记录
 //    * 命中条数提示；0 条时提示"未找到…"
 //    * 结果分页显示：每页 10 条，回车翻页，输入 q 结束查看
@@ -146,6 +147,32 @@ int searchByName(RecordList& records, const std::string& keyword, SearchResult& 
     return result.count;
 }
 
+// ==================== 学号匹配与搜索 ====================
+
+// 按学号查找：学号是学生的唯一标识，做精确匹配（区别于姓名的模糊匹配）。
+// 同一名学生会有一进一出等多条记录，全部按文件顺序收进结果集；返回命中条数。
+int searchByStudentId(RecordList& records, const std::string& studentId, SearchResult& result) {
+    clearSearchResult(result);
+    for (RecordNode* cur = records.head; cur != nullptr; cur = cur->next) {
+        if (cur->data.studentId == studentId) {
+            appendHit(result, cur);
+        }
+    }
+    return result.count;
+}
+
+// 取该生最近一次记录：time 是 "YYYY-MM-DD HH:MM" 格式，字符串字典序就是时间顺序，
+// 逐条比较取最大；时间相同时取链表中靠后的那条。假定 result 非空。
+const Record* latestRecordOf(const SearchResult& result) {
+    const Record* latest = &result.head->record->data;
+    for (SearchHit* hit = result.head; hit != nullptr; hit = hit->next) {
+        if (hit->record->data.time >= latest->time) {
+            latest = &hit->record->data;
+        }
+    }
+    return latest;
+}
+
 // ==================== 结果输出（分页） ====================
 
 // 打印表头（与 printRecordRow 的列宽一一对应）
@@ -263,6 +290,52 @@ void doSearchByName(RecordList& records) {
     // result 析构时自动释放结果集结点，原记录链表不受影响
 }
 
+// 菜单 2：按学号查找学生
+void doSearchByStudentId(RecordList& records) {
+    std::cout << "\n---------- 按学号查找学生 ----------\n";
+    if (records.count == 0) {
+        std::cout << "当前没有进出记录，无法查找。\n";
+        return;
+    }
+
+    std::cout << "请输入学号（6 位数字，例如 250070；输入 0 返回）：";
+    std::string studentId;
+    if (!(std::cin >> studentId)) {
+        if (std::cin.eof()) {
+            return;   // 输入结束
+        }
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        return;
+    }
+    if (studentId == "0") {
+        return;
+    }
+
+    SearchResult result;
+    searchByStudentId(records, studentId, result);
+
+    if (result.count == 0) {
+        std::cout << "未找到学号为\"" << studentId << "\"的学生（命中 0 条）。\n";
+        return;
+    }
+
+    // 学生基本信息：同一学号的姓名、性别、学院、寝室等字段在数据中一致，取第一条即可
+    const Record& info = result.head->record->data;
+    std::cout << "\n【学生信息】\n";
+    std::cout << "学号：" << info.studentId << "    姓名：" << info.name
+              << "    性别：" << info.gender << "\n";
+    std::cout << "学院：" << info.college << "    寝室：" << info.building
+              << " " << info.room << "\n";
+
+    const Record* latest = latestRecordOf(result);
+    std::cout << "最近一次记录：" << latest->type << "  " << latest->time
+              << "（记录编号 " << latest->recordId << "）\n";
+
+    std::cout << "\n该生共有 " << result.count << " 条进出记录：\n";
+    printSearchResult(result);
+}
+
 // ==================== 模块菜单 ====================
 
 // 数据搜索模块菜单：供主程序调用，也可由本文件自带的 main 直接调用。
@@ -271,6 +344,7 @@ void dataSearchMenu(RecordList& records) {
     while (true) {
         std::cout << "\n===== 数据搜索模块 =====\n";
         std::cout << "1. 按姓名搜索\n";
+        std::cout << "2. 按学号查找学生\n";
         std::cout << "0. 返回上级菜单\n";
         std::cout << "请输入选择：";
         if (!(std::cin >> choice)) {
@@ -288,6 +362,8 @@ void dataSearchMenu(RecordList& records) {
             return;
         } else if (choice == 1) {
             doSearchByName(records);
+        } else if (choice == 2) {
+            doSearchByStudentId(records);
         } else {
             std::cout << "没有这个选项，请重新选择。\n";
         }
