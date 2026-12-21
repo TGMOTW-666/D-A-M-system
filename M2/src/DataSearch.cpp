@@ -8,13 +8,6 @@
 //    * 结果分页显示：每页 10 条，回车翻页，输入 q 结束查看
 //    * 子菜单可反复操作，选 0 返回上级菜单；非法输入不会死循环
 //
-//  数据来自 M2/src 存储模块的 RecordList 单链表（loadFromFile 读入
-//  data/records.csv，11 列字段见 Record.h），本模块只读不写。
-//
-//  编译（在仓库根目录）：
-//    g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
-//        -I M2/src M2/src/RecordList.cpp M2/src/FileStorage.cpp M2/src/DataSearch.cpp ^
-//        -o build/data_search.exe
 //  运行（在仓库根目录）：
 //    build/data_search.exe              默认读取 data/records.csv
 //    build/data_search.exe 其他文件.csv  指定数据文件
@@ -23,7 +16,7 @@
 //  然后在主菜单里调用 dataSearchMenu(records)。
 // ============================================================
 
-#include "storage.h"
+#include "DataSearch.h"
 
 #include <iostream>
 #include <limits>
@@ -289,6 +282,7 @@ void dataSearchMenu(RecordList& records) {
             std::cout << "输入有误，请输入数字！\n";
             continue;
         }
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
         if (choice == 0) {
             return;
