@@ -44,6 +44,99 @@ std::string trim(const std::string& s) {
     return s.substr(begin, end - begin);
 }
 
+#ifdef _WIN32
+// 控制台输入的路径按 UTF-8 处理，Windows 文件接口需要 UTF-16。
+std::wstring utf8ToWide(const std::string& s) {
+    if (s.empty()) {
+        return std::wstring();
+    }
+    int length = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (length <= 0) {
+        return std::wstring();
+    }
+    std::wstring result(static_cast<std::size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), &result[0], length);
+    return result;
+}
+#endif
+
+// 以 UTF-8 路径打开二进制文件；Windows 下转成宽字符路径，支持中文文件名。
+FILE* openFileForRead(const std::string& path) {
+#ifdef _WIN32
+    std::wstring widePath = utf8ToWide(path);
+    if (widePath.empty()) {
+        return nullptr;
+    }
+    return _wfopen(widePath.c_str(), L"rb");
+#else
+    return std::fopen(path.c_str(), "rb");
+#endif
+}
+
+FILE* openFileForWrite(const std::string& path) {
+#ifdef _WIN32
+    std::wstring widePath = utf8ToWide(path);
+    if (widePath.empty()) {
+        return nullptr;
+    }
+    return _wfopen(widePath.c_str(), L"wb");
+#else
+    return std::fopen(path.c_str(), "wb");
+#endif
+}
+
+bool removeFile(const std::string& path) {
+#ifdef _WIN32
+    std::wstring widePath = utf8ToWide(path);
+    if (widePath.empty()) {
+        return false;
+    }
+    return _wremove(widePath.c_str()) == 0;
+#else
+    return std::remove(path.c_str()) == 0;
+#endif
+}
+
+bool replaceFile(const std::string& from, const std::string& to) {
+#ifdef _WIN32
+    std::wstring wideFrom = utf8ToWide(from);
+    std::wstring wideTo = utf8ToWide(to);
+    if (wideFrom.empty() || wideTo.empty()) {
+        return false;
+    }
+    return MoveFileExW(wideFrom.c_str(), wideTo.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    return std::rename(from.c_str(), to.c_str()) == 0;
+#endif
+}
+
+// 从文件读一行，去掉行尾换行符；与 std::getline 一样，最后一行没有换行也返回 true。
+bool readFileLine(FILE* file, std::string& line) {
+    line.clear();
+    bool gotAny = false;
+    int ch = 0;
+    while ((ch = std::fgetc(file)) != EOF) {
+        gotAny = true;
+        if (ch == '\n') {
+            return true;
+        }
+        line.push_back(static_cast<char>(ch));
+    }
+    return gotAny;
+}
+
+struct FileCloser {
+    explicit FileCloser(FILE* f) : file(f) {}
+    ~FileCloser() {
+        if (file != nullptr) {
+            std::fclose(file);
+        }
+    }
+    FileCloser(const FileCloser&) = delete;
+    FileCloser& operator=(const FileCloser&) = delete;
+    FILE* file;
+};
+
 // 去掉文件开头的 UTF-8 BOM
 void stripBom(std::string& s) {
     if (s.size() >= 3 &&
@@ -359,13 +452,14 @@ bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& b
     // 每次加载都从空链表开始
     clearList(list);
 
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) {
+    FILE* raw = openFileForRead(path);
+    if (raw == nullptr) {
         return false;
     }
+    FileCloser in(raw);
 
     std::string line;
-    if (!std::getline(in, line)) {
+    if (!readFileLine(in.file, line)) {
         // 0 字节文件：空数据集
         writeErrorsLog(std::vector<RowError>());
         return true;
@@ -380,7 +474,7 @@ bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& b
         // 第一行是空白：确认后面是否也全是空白
         bool allBlank = true;
         std::string rest;
-        while (std::getline(in, rest)) {
+        while (readFileLine(in.file, rest)) {
             if (!rest.empty() && rest.back() == '\r') {
                 rest.pop_back();
             }
@@ -405,7 +499,7 @@ bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& b
     std::unordered_set<std::string> seen;
     int lineNo = 1; // 表头是第 1 行
 
-    while (std::getline(in, line)) {
+    while (readFileLine(in.file, line)) {
         ++lineNo;
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
@@ -465,47 +559,56 @@ bool loadFromFile(const std::string& path, RecordList& list, int& okRows, int& b
 bool saveToFile(const std::string& path, const RecordList& list) {
     const std::string tmpPath = path + ".tmp";
 
-    std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) {
-        return false;
-    }
-
-    out << kDataFileHeader << '\n';
+    std::string content;
+    content.reserve(64 + static_cast<std::size_t>(list.count) * 128);
+    content += kDataFileHeader;
+    content += '\n';
     for (RecordNode* cur = list.head; cur != nullptr; cur = cur->next) {
         const Record& r = cur->data;
-        out << csvEscape(r.recordId) << ','
-            << csvEscape(r.studentId) << ','
-            << csvEscape(r.name) << ','
-            << csvEscape(r.gender) << ','
-            << csvEscape(r.college) << ','
-            << csvEscape(r.building) << ','
-            << csvEscape(r.room) << ','
-            << csvEscape(r.type) << ','
-            << csvEscape(r.time) << ','
-            << csvEscape(r.reason) << ','
-            << csvEscape(r.dutyPerson) << '\n';
+        content += csvEscape(r.recordId);
+        content += ',';
+        content += csvEscape(r.studentId);
+        content += ',';
+        content += csvEscape(r.name);
+        content += ',';
+        content += csvEscape(r.gender);
+        content += ',';
+        content += csvEscape(r.college);
+        content += ',';
+        content += csvEscape(r.building);
+        content += ',';
+        content += csvEscape(r.room);
+        content += ',';
+        content += csvEscape(r.type);
+        content += ',';
+        content += csvEscape(r.time);
+        content += ',';
+        content += csvEscape(r.reason);
+        content += ',';
+        content += csvEscape(r.dutyPerson);
+        content += '\n';
     }
 
-    out.flush();
-    if (!out.good()) {
-        out.close();
-        std::remove(tmpPath.c_str());
+    FILE* raw = openFileForWrite(tmpPath);
+    if (raw == nullptr) {
         return false;
     }
-    out.close();
-    if (out.fail()) {
-        std::remove(tmpPath.c_str());
+    FileCloser out(raw);
+
+    bool written = std::fwrite(content.data(), 1, content.size(), out.file) == content.size();
+    int closeResult = std::fclose(out.file);
+    out.file = nullptr;
+    if (closeResult != 0) {
+        written = false;
+    }
+    if (!written) {
+        removeFile(tmpPath);
         return false;
     }
 
     // 用临时文件原子替换目标文件；替换失败时保留原文件，只清理临时文件。
-#ifdef _WIN32
-    bool replaced = MoveFileExA(tmpPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
-#else
-    bool replaced = std::rename(tmpPath.c_str(), path.c_str()) == 0;
-#endif
-    if (!replaced) {
-        std::remove(tmpPath.c_str());
+    if (!replaceFile(tmpPath, path)) {
+        removeFile(tmpPath);
         return false;
     }
     return true;

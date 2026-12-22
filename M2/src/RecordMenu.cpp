@@ -59,17 +59,25 @@ bool readLine(const std::string& prompt, std::string& value) {
     return true;
 }
 
-// 修改记录时读取新值，空输入表示保留原值
-bool readKeepField(const std::string& label, std::string& value) {
+// 修改记录时读取新值，空输入表示保留原值；allowClear 为 true 时输入 - 可清空
+bool readKeepField(const std::string& label, std::string& value, bool allowClear = false) {
     std::string display = value.empty() ? "空" : value;
-    std::cout << label << "（当前：" << display << "，回车保留）：";
+    std::cout << label << "（当前：" << display;
+    if (allowClear) {
+        std::cout << "，回车保留，输入 - 清空";
+    } else {
+        std::cout << "，回车保留";
+    }
+    std::cout << "）：";
     std::string input;
     if (!std::getline(std::cin, input)) {
         std::cout << "\n输入结束，已取消操作。\n";
         return false;
     }
     input = trim(input);
-    if (!input.empty()) {
+    if (allowClear && input == "-") {
+        value.clear();
+    } else if (!input.empty()) {
         value = input;
     }
     return true;
@@ -137,7 +145,7 @@ bool editRecord(RecordList& records) {
         !readKeepField("寝室号", updated.room) ||
         !readKeepField("进出类型", updated.type) ||
         !readKeepField("时间", updated.time) ||
-        !readKeepField("事由", updated.reason) ||
+        !readKeepField("事由", updated.reason, true) ||
         !readKeepField("值班人", updated.dutyPerson)) {
         return false;
     }

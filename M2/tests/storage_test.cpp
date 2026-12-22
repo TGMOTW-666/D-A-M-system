@@ -351,6 +351,23 @@ int main() {
               !saveToFile("build/no_such_dir/x.csv", list));
     }
 
+    // 8. 中文和空格路径（Windows 控制台输入的是 UTF-8 路径）
+    {
+        RecordList list;
+        Record r = makeRecord();
+        r.recordId = "R0001";
+        const std::string path = "build/中文 路径_记录.csv";
+        check("中文和空格路径保存返回 true", addRecord(list, r) && saveToFile(path, list));
+
+        RecordList copy;
+        int ok2 = 0;
+        int bad2 = 0;
+        check("中文和空格路径加载成功",
+              loadFromFile(path, copy, ok2, bad2) && ok2 == 1 && bad2 == 0 &&
+              copy.count == 1 && copy.head != nullptr &&
+              copy.head->data.name == "测试生");
+    }
+
     std::cout << "\n通过 " << gPass << " 项，失败 " << gFail << " 项\n";
     return gFail == 0 ? 0 : 1;
 }

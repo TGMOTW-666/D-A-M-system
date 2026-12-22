@@ -41,7 +41,7 @@ int readChoice() {
 
 void showMainMenu() {
     std::cout << "\n========== 宿舍进出信息管理系统 ==========\n";
-    std::cout << "  1. 按姓名查询\n";
+    std::cout << "  1. 数据查询（姓名/学号）\n";
     std::cout << "  2. 记录管理\n";
     std::cout << "  3. 保存\n";
     std::cout << "  4. 另存为\n";
