@@ -15,9 +15,9 @@
 | --- | --- | --- |
 | M1 设计阶段 | 场景定义书、数据文件格式说明、功能模块图、样例数据 | 已完成，已有 `M1-功能模块图`、`M1-场景定义书`、`M1-数据文件格式说明`、`M1-数据查询功能模块图` 标签 |
 | M2 基础实现阶段 | 单链表、文件加载与保存、基础查询和增删改 | 已完成：单链表、文件加载/保存、主菜单、按姓名/学号查询、登记/修改/删除/查看，存储模块 64 项自测通过 |
-| M3 完整实现阶段 | 全部功能、测试用例、调试记录、设计报告 | 未开始 |
+| M3 完整实现阶段 | 全部功能、测试用例、调试记录、设计报告 | 进行中：查询入口已补全（12/22），特色功能（配对校验、晚归/未归预警、导出）已实现，27 项自测通过；测试用例表、调试记录、设计报告补写中 |
 
-> 当前 M2 程序入口为 `M2/src/main.cpp`，编译后得到 `build/DAM.exe`：启动时输入数据文件路径（直接回车使用 `data/records.csv`），进入主菜单后可查询、登记/修改/删除记录、保存、另存为，退出时有修改会自动保存。排序、统计、晚归/未归预警等 M3 功能尚未开始。
+> 程序入口为 `M2/src/main.cpp`，编译后得到 `build/DAM.exe`：启动时输入数据文件路径（直接回车使用 `data/records.csv`），进入主菜单后可查询、登记/修改/删除记录、保存、另存为，退出时有修改会自动保存；查询入口已补全，特色功能（菜单 5）已接入。测试用例表、调试记录和设计报告仍在补写。
 >
 > 仓库标签：M1 阶段已有 `M1-*` 系列标签；M2、M3 的标签在对应阶段收尾后补打。
 
@@ -45,7 +45,7 @@
 - 记录管理支持登记（字段校验、自动编号）、修改、删除（删除前确认）和查看全部。
 - 存储自测程序覆盖主样例、错误样例、保存回读、链表操作、CSV 边界和中文路径。
 
-M2 的基础查询目前只有按姓名和按学号两个入口；M1 查询图上的学号前缀、宿舍号、性别、日期范围、在寝状态、排序、导出和统计在 M3 补齐。
+M3 已补齐查询入口（学号前缀、宿舍号、性别、日期范围、在寝状态、按学号排序、导出、按宿舍统计，见郭昊鑫 12/22 日志），并加入特色功能（进出配对校验、晚归/未归预警名单与导出）。每日进出人次、某寝室某日进出人次、某学生在寝时长等统计仍待补。
 
 ## 仓库结构
 
@@ -59,7 +59,7 @@ D-A-M-system/
 ├── M2/
 │   ├── src/
 │   │   ├── main.cpp                  # 主程序入口
-│   │   ├── MainMenu.h / .cpp         # 主菜单：查询、记录管理、保存、另存为、退出
+│   │   ├── MainMenu.h / .cpp         # 主菜单：查询、记录管理、保存、另存为、特色功能、退出
 │   │   ├── RecordMenu.h / .cpp       # 登记、修改、删除、查看全部记录
 │   │   ├── DataSearch.h / .cpp       # 按姓名、按学号查询（带独立自测入口）
 │   │   ├── Record.h                   # 单条进出记录（11 个字段）
@@ -69,7 +69,16 @@ D-A-M-system/
 │   └── tests/
 │       ├── storage_test.cpp         # 存储模块自测（64 项）
 │       └── data/records_errors.csv  # E01～E08 错误样例
-├── M3/                              # M3 完整实现阶段（待补充）
+├── M3/
+│   ├── README.md                    # M3（数据存储与特色功能）说明
+│   ├── src/
+│   │   └── Warning.h / .cpp         # 配对校验、晚归/未归预警、预警导出
+│   ├── tests/
+│   │   └── feature_test.cpp         # 特色功能自测（27 项）
+│   └── docs/
+│       ├── 测试用例表-数据存储与特色功能.md
+│       ├── 调试记录-数据存储与特色功能.md
+│       └── 设计报告-数据存储与特色功能.md
 ├── data/records.csv                 # 样例进出记录（1564 条）
 ├── 学生姓名表_600.txt               # 600 人样例名单（参考数据，暂不参与运行时加载）
 ├── 王子硕开发日志.md
@@ -128,8 +137,8 @@ D-A-M-system/
 ```powershell
 mkdir build
 g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
-  -I M2/src -DDAM_SEARCH_NO_MAIN M2/src/RecordList.cpp M2/src/FileStorage.cpp `
-  M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M2/src/main.cpp `
+  -I M2/src -I M3/src -DDAM_SEARCH_NO_MAIN M2/src/RecordList.cpp M2/src/FileStorage.cpp `
+  M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M3/src/Warning.cpp M2/src/main.cpp `
   -o build/DAM.exe
 .\build\DAM.exe
 ```
@@ -145,6 +154,7 @@ g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
 2. 记录管理（登记、修改、删除、查看全部）
 3. 保存
 4. 另存为
+5. 特色功能（配对校验、晚归/未归预警）
 0. 退出（有修改时自动保存）
 ```
 
@@ -166,6 +176,23 @@ g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
 测试覆盖：主样例 `data/records.csv` 加载 1564 行、保存后回读内容一致、带 BOM 文件、空文件/只有表头的文件、错误样例（成功 12 行/跳过 12 行，E01～E08 全部出现）、`errors.log`、链表增删改查、含引号字段保存回读、保存失败路径、CSV 引号边界、CRLF、空行行号、中文和空格路径等。
 
 自测程序需要在仓库根目录运行（它会读取 `data/records.csv` 和 `M2/tests/data/records_errors.csv`），并在当前目录写 `build/` 下的临时文件和 `errors.log`。`build/` 与 `*.log` 已被 `.gitignore` 忽略。
+
+### 特色功能自测
+
+```powershell
+g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
+  -I M2/src -I M3/src M2/src/RecordList.cpp M2/src/FileStorage.cpp `
+  M3/src/Warning.cpp M3/tests/feature_test.cpp -o build/feature_test.exe
+.\build\feature_test.exe
+```
+
+预期最后一行输出：
+
+```text
+通过 27 项，失败 0 项
+```
+
+用例覆盖登记前的配对检查、全表配对异常、晚归/未归边界（22:30、次日 06:00）、预警导出（UTF-8 BOM），以及用样例数据核对：晚归 89 条、疑似未归 12 条、配对异常 34 处（涉及 25 人）。详细用例和界面联调记录见 [`M3/docs/测试用例表-数据存储与特色功能.md`](M3/docs/测试用例表-数据存储与特色功能.md)。
 
 > 本仓库代码目前不使用 C++17 专有特性，旧版 MinGW（如 Dev-C++ 自带 g++ 4.9.2）也可以用 `-std=c++11` 编译同一份源码；正式构建仍建议按项目约定使用 `-std=c++17`。本机验证时使用 `-std=c++11` 编译通过。
 
@@ -193,6 +220,8 @@ void clearList(RecordList& list);
 
 完整声明见 [`M2/src/RecordList.h`](M2/src/RecordList.h)、[`M2/src/FileStorage.h`](M2/src/FileStorage.h)、[`M2/src/Record.h`](M2/src/Record.h) 和 [`M2/src/storage.h`](M2/src/storage.h)。
 
+特色功能接口在 [`M3/src/Warning.h`](M3/src/Warning.h)：`findPairingIssues`、`checkPairingBeforeRegister`、`findWarningList`、`exportWarningList`、`featureMenu`。
+
 ## 编码约定
 
 - 所有 `.cpp`、`.h` 和 Markdown 文档使用 UTF-8 无 BOM，不要提交乱码或 GBK 文件。
@@ -207,23 +236,24 @@ void clearList(RecordList& list);
 - 《数据文件格式说明》v1.0：[`M1/数据文件格式说明.md`](M1/数据文件格式说明.md)
 - 功能模块图：[`M1/功能模块图.html`](M1/功能模块图.html)（浏览器打开）
 - 数据查询功能模块图：[`M1/数据查询功能模块图.html`](M1/数据查询功能模块图.html)（浏览器打开）
+- M3 测试用例表（数据存储与特色功能）：[`M3/docs/测试用例表-数据存储与特色功能.md`](M3/docs/测试用例表-数据存储与特色功能.md)
+- M3 调试记录（数据存储与特色功能）：[`M3/docs/调试记录-数据存储与特色功能.md`](M3/docs/调试记录-数据存储与特色功能.md)
+- M3 设计报告（数据存储与特色功能）：[`M3/docs/设计报告-数据存储与特色功能.md`](M3/docs/设计报告-数据存储与特色功能.md)
 
 ## 团队分工
 
 | 成员 | 主要分工 | 开发日志 |
 | --- | --- | --- |
-| 王子硕 | 场景定义书、样例数据、M2 单链表与存储模块初版 | [`王子硕开发日志.md`](王子硕开发日志.md) |
+| 王子硕 | 场景定义书、样例数据、单链表与存储模块、M3 特色功能（配对校验、晚归/未归预警）与数据存储测试 | [`王子硕开发日志.md`](王子硕开发日志.md) |
 | 吕晨扬 | 数据文件格式说明、主程序入口与主菜单、记录管理菜单 | [`吕晨扬开发日志.md`](吕晨扬开发日志.md) |
 | 李金金 | 功能模块图、M2 数据输入输出（加载/保存/中文路径）、集成自测与 README | [`李金金开发日志.md`](李金金开发日志.md) |
-| 郭昊鑫 | 数据查询模块（按姓名、按学号查询）与查询功能设计 | [`郭昊鑫开发日志.md`](郭昊鑫开发日志.md) |
+| 郭昊鑫 | 数据查询模块（多条件查询、统计、导出）与查询功能设计 | [`郭昊鑫开发日志.md`](郭昊鑫开发日志.md) |
 
 个人分工和阶段进展以各自开发日志为准。
 
 ## 已知待办（M3）
 
-1. 按 M1 查询图补全查询入口：学号前缀、宿舍号、性别、日期范围、在寝状态、按学号排序、结果导出和按宿舍统计。
-2. 登记时对同一学生连续两次“进”或“出”的记录提示“疑似漏登记”，并询问是否仍要保存。
-3. 晚归/未归预警名单及其导出，以及进出配对校验。
-4. 测试用例表、调试记录和设计报告。
-5. 查询模块图仍按 `students.txt` / `records.txt` 设计，与当前《数据文件格式说明》的单文件 11 列 CSV 不一致；对接时以格式说明为准，并同步修订查询模块图和开发日志。
-6. 阶段标签：M2 代码已齐，待本阶段提交后打标签；M3 收尾后同样补打。
+1. 测试用例表、调试记录和设计报告（M3 文档，进行中；数据存储与特色功能部分已放 `M3/docs/`）。
+2. 每日进出人次、某寝室某日进出人次、某学生在寝时长等统计。
+3. 查询模块图仍按 `students.txt` / `records.txt` 设计，与当前《数据文件格式说明》的单文件 11 列 CSV 不一致；对接时以格式说明为准，并同步修订查询模块图和开发日志。
+4. 阶段标签：M2 代码已齐，待补打标签；M3 收尾后同样补打。

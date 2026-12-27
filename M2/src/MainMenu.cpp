@@ -2,6 +2,7 @@
 
 #include "DataSearch.h"
 #include "RecordMenu.h"
+#include "Warning.h"
 
 #include <iostream>
 #include <sstream>
@@ -45,6 +46,7 @@ void showMainMenu() {
     std::cout << "  2. 记录管理\n";
     std::cout << "  3. 保存\n";
     std::cout << "  4. 另存为\n";
+    std::cout << "  5. 特色功能（配对校验、晚归/未归预警）\n";
     std::cout << "  0. 退出\n";
     std::cout << "请选择：";
 }
@@ -115,6 +117,8 @@ void mainMenu(RecordList& records, std::string& dataPath, bool& modified) {
             } else {
                 std::cout << "另存为失败：" << newPath << "\n";
             }
+        } else if (choice == 5) {
+            featureMenu(records);
         } else {
             std::cout << "没有这个选项，请重新选择。\n";
         }

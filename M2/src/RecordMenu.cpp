@@ -1,5 +1,7 @@
 #include "RecordMenu.h"
 
+#include "Warning.h"
+
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -111,6 +113,22 @@ bool registerRecord(RecordList& records) {
         std::cout << "登记失败：" << message << "\n";
         return false;
     }
+
+    // 特色功能一：该生相邻记录连续同类型时提示疑似漏登记，再让管理员决定是否登记
+    std::string pairingMessage;
+    if (checkPairingBeforeRegister(records, rec, pairingMessage)) {
+        std::cout << "警告：" << pairingMessage << "\n";
+        std::string confirm;
+        if (!readLine("仍要登记吗？(y/N)：", confirm)) {
+            std::cout << "\n输入结束，已取消登记。\n";
+            return false;
+        }
+        if (confirm != "y" && confirm != "Y") {
+            std::cout << "已取消登记。\n";
+            return false;
+        }
+    }
+
     if (!addRecord(records, rec)) {
         std::cout << "登记失败：记录编号已存在。\n";
         return false;
