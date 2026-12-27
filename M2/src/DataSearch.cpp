@@ -20,9 +20,12 @@
 
 #include "DataSearch.h"
 
+#include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <string>
 
 #ifdef _WIN32
@@ -76,7 +79,7 @@ std::string trimCopy(const std::string& s) {
     return s.substr(begin, end - begin);
 }
 
-// 日期格式校验：yyyy-mm-dd，且月、日的大致范围合理
+// 日期格式校验：yyyy-mm-dd，并且必须是真实存在的日期（考虑大小月和闰年）
 bool isValidDate(const std::string& d) {
     if (d.size() != 10 || d[4] != '-' || d[7] != '-') {
         return false;
@@ -89,9 +92,20 @@ bool isValidDate(const std::string& d) {
             return false;
         }
     }
+    int year = (d[0] - '0') * 1000 + (d[1] - '0') * 100 + (d[2] - '0') * 10 + (d[3] - '0');
     int month = (d[5] - '0') * 10 + (d[6] - '0');
     int day = (d[8] - '0') * 10 + (d[9] - '0');
-    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    if (month < 1 || month > 12 || day < 1) {
+        return false;
+    }
+
+    static const int kDaysInMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int maxDay = kDaysInMonth[month - 1];
+    bool leapYear = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+    if (month == 2 && leapYear) {
+        maxDay = 29;
+    }
+    return day <= maxDay;
 }
 
 // 把宿舍输入拆成寝室楼和寝室号（"栋"在 UTF-8 里占 3 个字节）：
@@ -104,11 +118,48 @@ void splitDormInput(const std::string& input, std::string& building, std::string
     const std::string unit = "栋";
     std::size_t pos = input.find(unit);
     if (pos != std::string::npos) {
-        building = input.substr(0, pos + unit.size());
+        // 楼栋部分去掉中间的空格/制表符，容忍 "7 栋 209" 这种写法
+        std::string rawBuilding = input.substr(0, pos + unit.size());
+        building.clear();
+        for (std::size_t i = 0; i < rawBuilding.size(); ++i) {
+            if (rawBuilding[i] != ' ' && rawBuilding[i] != '\t') {
+                building += rawBuilding[i];
+            }
+        }
         room = trimCopy(input.substr(pos + unit.size()));
     } else {
         room = input;
     }
+}
+
+#ifdef _WIN32
+// UTF-8 字符串转宽字符：Windows 下文件名要用宽字符，中文文件名才不会乱码
+std::wstring utf8ToWide(const std::string& s) {
+    if (s.empty()) {
+        return std::wstring();
+    }
+    int len = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
+    if (len <= 0) {
+        return std::wstring();
+    }
+    std::wstring w(static_cast<std::size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), &w[0], len);
+    return w;
+}
+#endif
+
+// 文件是否已经存在（Windows 下用宽字符 API，中文文件名也能正确判断）
+bool fileExists(const std::string& fileName) {
+#ifdef _WIN32
+    std::wstring wide = utf8ToWide(fileName);
+    if (wide.empty()) {
+        return false;
+    }
+    return GetFileAttributesW(wide.c_str()) != INVALID_FILE_ATTRIBUTES;
+#else
+    std::ifstream probe(fileName.c_str());
+    return probe.good();
+#endif
 }
 
 } // namespace
@@ -427,26 +478,38 @@ void sortHitsByStudentId(SearchResult& result) {
 }
 
 // 把结果集导出为文本文件（制表符分隔，UTF-8 带 BOM，Excel / 记事本可直接打开）。
-// 无结果或文件打不开时返回 false。
+// Windows 下用宽字符文件名打开（中文文件名不会乱码）；无结果或打不开返回 false。
 bool exportResult(const SearchResult& result, const std::string& fileName) {
     if (result.count == 0) {
         return false;
     }
-    std::ofstream fout(fileName.c_str(), std::ios::binary);
-    if (!fout) {
-        return false;
-    }
 
-    fout << "\xEF\xBB\xBF";
-    fout << "记录编号\t学号\t姓名\t性别\t学院\t寝室楼\t寝室号\t进出类型\t时间\t事由\t值班人\n";
+    std::ostringstream out;
+    out << "\xEF\xBB\xBF";
+    out << "记录编号\t学号\t姓名\t性别\t学院\t寝室楼\t寝室号\t进出类型\t时间\t事由\t值班人\n";
     for (SearchHit* hit = result.head; hit != nullptr; hit = hit->next) {
         const Record& r = hit->record->data;
-        fout << r.recordId << '\t' << r.studentId << '\t' << r.name << '\t' << r.gender << '\t'
-             << r.college << '\t' << r.building << '\t' << r.room << '\t' << r.type << '\t'
-             << r.time << '\t' << r.reason << '\t' << r.dutyPerson << '\n';
+        out << r.recordId << '\t' << r.studentId << '\t' << r.name << '\t' << r.gender << '\t'
+            << r.college << '\t' << r.building << '\t' << r.room << '\t' << r.type << '\t'
+            << r.time << '\t' << r.reason << '\t' << r.dutyPerson << '\n';
     }
-    fout.close();
-    return true;
+    std::string content = out.str();
+
+#ifdef _WIN32
+    std::wstring wide = utf8ToWide(fileName);
+    if (wide.empty()) {
+        return false;
+    }
+    std::FILE* fp = _wfopen(wide.c_str(), L"wb");
+#else
+    std::FILE* fp = std::fopen(fileName.c_str(), "wb");
+#endif
+    if (fp == nullptr) {
+        return false;
+    }
+    std::size_t written = std::fwrite(content.data(), 1, content.size(), fp);
+    std::fclose(fp);
+    return written == content.size();
 }
 
 // 在寝状态表格（分页）：result 是“每名学生最后一条记录”。
@@ -535,10 +598,10 @@ void doSearchByName(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (keyword == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
 
     searchByName(records, keyword, g_lastResult);
     rememberQuery("姓名包含\"" + keyword + "\"");
@@ -570,10 +633,10 @@ void doSearchByStudentId(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (studentId == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
 
     searchByStudentId(records, studentId, g_lastResult);
     rememberQuery("学号 " + studentId);
@@ -617,10 +680,16 @@ void doSearchByIdPrefix(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (prefix == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
+    for (std::size_t i = 0; i < prefix.size(); ++i) {
+        if (!std::isalnum(static_cast<unsigned char>(prefix[i]))) {
+            std::cout << "学号前缀只能包含字母和数字。\n";
+            return;
+        }
+    }
 
     SearchFilter filter;
     filter.idPrefix = prefix;
@@ -689,10 +758,10 @@ void doSearchByGender(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (gender == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
     if (gender != "男" && gender != "女") {
         std::cout << "性别只能输入 男 或 女。\n";
         return;
@@ -745,10 +814,10 @@ void doSearchByDormAndGender(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (gender == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
     if (gender != "*" && gender != "男" && gender != "女") {
         std::cout << "性别只能输入 男、女 或 *。\n";
         return;
@@ -791,10 +860,10 @@ void doSearchByDateRange(RecordList& records) {
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         return;
     }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 读完立即清掉本行剩余的回车
     if (beginDate == "0") {
         return;
     }
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');   // 清掉本行剩余的回车
     if (!isValidDate(beginDate)) {
         std::cout << "日期格式不正确，应为 yyyy-mm-dd。\n";
         return;
@@ -900,9 +969,7 @@ void doExportLastResult() {
         fileName = "query_result.txt";
     }
 
-    std::ifstream probe(fileName.c_str());
-    if (probe.good()) {
-        probe.close();
+    if (fileExists(fileName)) {
         std::cout << "文件 " << fileName << " 已存在，确认覆盖吗（y/n）：";
         std::string answer;
         if (!std::getline(std::cin, answer)) {
@@ -912,8 +979,6 @@ void doExportLastResult() {
             std::cout << "已取消导出。\n";
             return;
         }
-    } else {
-        probe.close();
     }
 
     if (exportResult(g_lastResult, fileName)) {
@@ -988,7 +1053,6 @@ void doStatsByDorm(RecordList& records) {
 
 // 数据搜索模块菜单：供主程序调用，也可由本文件自带的 main 直接调用。
 void dataSearchMenu(RecordList& records) {
-    int choice;
     while (true) {
         std::cout << "\n===== 数据搜索模块 =====\n";
         std::cout << "--- 学生信息查询 ---\n";
@@ -1009,16 +1073,17 @@ void dataSearchMenu(RecordList& records) {
         std::cout << "12. 按宿舍统计\n";
         std::cout << "0. 返回上级菜单\n";
         std::cout << "请输入选择：";
-        if (!(std::cin >> choice)) {
-            if (std::cin.eof()) {
-                return;   // 输入结束（例如重定向的输入用完了）
-            }
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::string line;
+        if (!std::getline(std::cin, line)) {
+            return;   // 输入结束（例如重定向的输入用完了）
+        }
+        std::istringstream iss(line);
+        int choice = 0;
+        char extra = 0;
+        if (!(iss >> choice) || (iss >> extra)) {
             std::cout << "输入有误，请输入数字！\n";
             continue;
         }
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
         if (choice == 0) {
             return;
