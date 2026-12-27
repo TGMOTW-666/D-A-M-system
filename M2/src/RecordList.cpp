@@ -24,6 +24,65 @@ bool looksLikeRecordId(const std::string& id) {
     return true;
 }
 
+// 按指定字段比较两条记录，返回 -1、0、1
+int compareRecords(const Record& a, const Record& b, SortField field) {
+    if (field == SORT_BY_TIME) {
+        if (a.time < b.time) return -1;
+        if (a.time > b.time) return 1;
+        return 0;
+    }
+    if (field == SORT_BY_STUDENT_ID) {
+        if (a.studentId < b.studentId) return -1;
+        if (a.studentId > b.studentId) return 1;
+        return 0;
+    }
+    if (a.building < b.building) return -1;
+    if (a.building > b.building) return 1;
+    if (a.room < b.room) return -1;
+    if (a.room > b.room) return 1;
+    return 0;
+}
+
+// 归并两个有序链表，相等时先取左链，保证稳定
+RecordNode* mergeNodes(RecordNode* left, RecordNode* right, SortField field, bool descending) {
+    RecordNode* result = nullptr;
+    RecordNode** tail = &result;
+    while (left != nullptr && right != nullptr) {
+        int cmp = compareRecords(left->data, right->data, field);
+        bool takeLeft = descending ? (cmp >= 0) : (cmp <= 0);
+        if (takeLeft) {
+            *tail = left;
+            tail = &left->next;
+            left = left->next;
+        } else {
+            *tail = right;
+            tail = &right->next;
+            right = right->next;
+        }
+    }
+    *tail = (left != nullptr) ? left : right;
+    return result;
+}
+
+// 自顶向下归并排序，递归深度为 O(log n)
+RecordNode* mergeSortNodes(RecordNode* head, SortField field, bool descending) {
+    if (head == nullptr || head->next == nullptr) {
+        return head;
+    }
+    RecordNode* slow = head;
+    RecordNode* fast = head->next;
+    while (fast != nullptr && fast->next != nullptr) {
+        slow = slow->next;
+        fast = fast->next->next;
+    }
+    RecordNode* second = slow->next;
+    slow->next = nullptr;
+
+    RecordNode* left = mergeSortNodes(head, field, descending);
+    RecordNode* right = mergeSortNodes(second, field, descending);
+    return mergeNodes(left, right, field, descending);
+}
+
 } // namespace
 
 void clearList(RecordList& list) {
@@ -155,4 +214,15 @@ std::string nextRecordId(const RecordList& list) {
     std::ostringstream os;
     os << 'R' << std::setw(4) << std::setfill('0') << next;
     return os.str();
+}
+
+void sortRecords(RecordList& list, SortField field, bool descending) {
+    if (list.head == nullptr || list.head->next == nullptr) {
+        return;
+    }
+    list.head = mergeSortNodes(list.head, field, descending);
+    list.tail = list.head;
+    while (list.tail->next != nullptr) {
+        list.tail = list.tail->next;
+    }
 }

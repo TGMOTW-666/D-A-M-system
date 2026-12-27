@@ -49,4 +49,14 @@ bool modifyRecord(RecordList& list, const std::string& recordId, const Record& r
 // 计算下一条记录编号：R0001、R0002……，超过 R9999 后自然增长为 R10000
 std::string nextRecordId(const RecordList& list);
 
+// 主链表的排序字段
+enum SortField {
+    SORT_BY_TIME,       // 进出时间
+    SORT_BY_STUDENT_ID, // 学号
+    SORT_BY_ROOM        // 先比寝室楼，再比寝室号
+};
+
+// 稳定排序主链表，只调整节点顺序，不改变节点内容和数量
+void sortRecords(RecordList& list, SortField field, bool descending = false);
+
 #endif // DAM_RECORDLIST_H
