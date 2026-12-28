@@ -26,6 +26,14 @@ struct StudentStayStat {
     std::vector<StayPair> pairs;
 };
 
+// 按进楼日期或进楼月份汇总的在寝时长（2026-12-28 统计扩展，李金金）
+struct StayPeriodTotal {
+    std::string period;   // YYYY-MM-DD（按日）或 YYYY-MM（按月）
+    int pairCount;        // 归属到该日期/月份的配对数
+    long long minutes;    // 归属到该日期/月份的在寝分钟数合计
+    StayPeriodTotal() : pairCount(0), minutes(0) {}
+};
+
 // 某一天的进出人次
 struct DailyStat {
     std::string date;
@@ -53,6 +61,14 @@ bool getDormDailyStat(const RecordList& records, const std::string& building,
                       DormDailyStat& stat);
 bool getStudentStayStat(const RecordList& records, const std::string& studentId,
                         StudentStayStat& stat);
+
+// 把某学生的有效配对按“进楼日期”汇总为每日在寝时长，period 为 YYYY-MM-DD，按日期升序。
+// 跨天的配对整段计入进楼当天，不拆到午夜两侧；没有有效配对时输出为空。
+void summarizeStayByDay(const StudentStayStat& stat, std::vector<StayPeriodTotal>& days);
+
+// 把某学生的有效配对按“进楼月份”汇总为每月在寝时长，period 为 YYYY-MM，按月份升序。
+// 跨月的配对整段计入进楼当月；没有有效配对时输出为空。
+void summarizeStayByMonth(const StudentStayStat& stat, std::vector<StayPeriodTotal>& months);
 
 // 把分钟数格式化为“X 小时 Y 分钟”，整小时显示为“X 小时”
 std::string formatStayDuration(long long minutes);

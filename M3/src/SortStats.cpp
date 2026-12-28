@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <vector>
@@ -190,6 +191,27 @@ void showStudentStayStat(const RecordList& records) {
     std::cout << "有效配对：" << stat.pairCount << " 对，未成对记录："
               << total - stat.pairCount * 2 << " 条\n";
     std::cout << "在寝总时长：" << formatStayDuration(stat.totalMinutes) << "\n";
+
+    if (!stat.pairs.empty()) {
+        std::vector<StayPeriodTotal> days;
+        summarizeStayByDay(stat, days);
+        std::cout << "\n按进楼日期汇总在寝时长：\n";
+        std::cout << "日期 | 配对数 | 在寝时长\n";
+        for (std::size_t i = 0; i < days.size(); ++i) {
+            std::cout << days[i].period << " | " << days[i].pairCount << " | "
+                      << formatStayDuration(days[i].minutes) << "\n";
+        }
+
+        std::vector<StayPeriodTotal> months;
+        summarizeStayByMonth(stat, months);
+        std::cout << "\n按进楼月份汇总在寝时长：\n";
+        std::cout << "月份 | 配对数 | 在寝时长\n";
+        for (std::size_t i = 0; i < months.size(); ++i) {
+            std::cout << months[i].period << " | " << months[i].pairCount << " | "
+                      << formatStayDuration(months[i].minutes) << "\n";
+        }
+        std::cout << "说明：只有相邻的“进→出”计入；跨天或跨月的配对整段计入进楼当天/当月。\n";
+    }
 }
 
 void showWarningSummary(const RecordList& records) {
@@ -349,6 +371,46 @@ bool getStudentStayStat(const RecordList& records, const std::string& studentId,
     }
     stat.pairCount = static_cast<int>(stat.pairs.size());
     return true;
+}
+
+void summarizeStayByDay(const StudentStayStat& stat, std::vector<StayPeriodTotal>& days) {
+    days.clear();
+    std::map<std::string, StayPeriodTotal> grouped;
+    for (std::size_t i = 0; i < stat.pairs.size(); ++i) {
+        const StayPair& pair = stat.pairs[i];
+        if (pair.inTime.size() < 10) {
+            continue;
+        }
+        const std::string date = pair.inTime.substr(0, 10);
+        StayPeriodTotal& total = grouped[date];
+        total.period = date;
+        total.minutes += pair.minutes;
+        ++total.pairCount;
+    }
+    for (std::map<std::string, StayPeriodTotal>::const_iterator it = grouped.begin();
+         it != grouped.end(); ++it) {
+        days.push_back(it->second);
+    }
+}
+
+void summarizeStayByMonth(const StudentStayStat& stat, std::vector<StayPeriodTotal>& months) {
+    months.clear();
+    std::map<std::string, StayPeriodTotal> grouped;
+    for (std::size_t i = 0; i < stat.pairs.size(); ++i) {
+        const StayPair& pair = stat.pairs[i];
+        if (pair.inTime.size() < 7) {
+            continue;
+        }
+        const std::string month = pair.inTime.substr(0, 7);
+        StayPeriodTotal& total = grouped[month];
+        total.period = month;
+        total.minutes += pair.minutes;
+        ++total.pairCount;
+    }
+    for (std::map<std::string, StayPeriodTotal>::const_iterator it = grouped.begin();
+         it != grouped.end(); ++it) {
+        months.push_back(it->second);
+    }
 }
 
 std::string formatStayDuration(long long minutes) {
