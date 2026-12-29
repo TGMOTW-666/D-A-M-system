@@ -1,6 +1,6 @@
 # M3 完整实现阶段
 
-本目录放 M3 阶段的交付物。基础数据存储模块（单链表、文件加载与保存、校验）仍在 `M2/src`、`M2/tests`；本目录包含特色功能、排序与统计（含 12/28 补充的在寝时长按日/月汇总）、三个自测程序及阶段文档。
+本目录放 M3 阶段的交付物。基础数据存储模块（单链表、文件加载与保存、校验）仍在 `M2/src`、`M2/tests`；本目录包含特色功能、排序与统计（含 12/28 补充的在寝时长按日/月汇总）、四个自测程序及阶段文档。12/29 新增“查寝点名（指定时间点历史在寝快照）”后端模块 `DormCheck`，菜单和显示还没接，接入方法见 [`docs/接口说明-查寝点名.md`](docs/接口说明-查寝点名.md)。
 
 ## 目录
 
@@ -8,9 +8,11 @@
 |---|---|
 | `src/Warning.h` / `Warning.cpp` | 特色功能：进出配对校验（疑似漏登记）、晚归/未归预警名单、预警名单导出 |
 | `src/SortStats.h` / `SortStats.cpp` | 主链表排序、每日统计、寝室某日统计、学生进出次数与在寝时长、在寝时长按进楼日期/月份汇总、排序统计菜单 |
+| `src/DormCheck.h` / `DormCheck.cpp` | 查寝点名：按指定历史时间点还原每名学生在寝/外出/无记录（12/29 新增，前端待接入） |
 | `tests/feature_test.cpp` | 特色功能自测，27 项断言 |
 | `tests/sort_stats_test.cpp` | 排序与统计自测，64 项断言 |
 | `tests/stay_summary_test.cpp` | 在寝时长按进楼日期/月份汇总自测，30 项断言（李金金，第二次交付） |
+| `tests/dorm_check_test.cpp` | 查寝点名自测，34 项断言（12/29） |
 | `docs/测试用例表-数据存储与特色功能.md` | 数据存储 + 特色功能测试用例表与结果 |
 | `docs/调试记录-数据存储与特色功能.md` | 8 个真实调试问题及解决过程 |
 | `docs/设计报告-数据存储与特色功能.md` | 设计报告的数据存储与特色功能部分 |
@@ -19,6 +21,7 @@
 | `docs/设计报告-排序统计与主菜单.md` | 排序统计与主菜单的设计报告部分 |
 | `docs/测试用例表-在寝时长汇总.md` | 在寝时长按日/月汇总的自动测试、界面联调结果（李金金） |
 | `docs/调试记录-统计扩展与集成验收.md` | 第二次交付的重复实现清理、口径核对与文档修订记录（李金金） |
+| `docs/接口说明-查寝点名.md` | 查寝点名接口、前端接入步骤、导出格式与测试结果（12/29） |
 
 ## 与主程序的衔接
 
@@ -26,11 +29,12 @@
 - 排序与统计子菜单第 7 项在原有总时长之后，用 `summarizeStayByDay` / `summarizeStayByMonth` 显示按进楼日期、进楼月份汇总的在寝时长；没有有效配对的学生不打印空表。
 - 主菜单排序调用 `M2/src/RecordList.h` 中的 `sortRecords`，在排序统计菜单中排序后会把 `modified` 置为 `true`，退出时自动保存新顺序。
 - `M2/src/RecordMenu.cpp` 的登记流程在 `addRecord` 之前调用 `checkPairingBeforeRegister`，有连续同类时提示“疑似漏登记”并询问是否继续。
+- **查寝点名（12/29）还没接入主程序**：后端函数在 `M3/src/DormCheck.h`，菜单和显示需要前端同学按 `M3/docs/接口说明-查寝点名.md` 接入；接入后主程序编译要加 `M3/src/DormCheck.cpp`。
 - 编译主程序时需加 `-I M3/src` 并编入 `M3/src/Warning.cpp`、`M3/src/SortStats.cpp`，完整命令见仓库根 `README.md`。
 
 ## 测试
 
-在仓库根目录运行，三个测试程序均使用 C++17 编译：
+在仓库根目录运行，四个测试程序均使用 C++17 编译：
 
 ```powershell
 g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
@@ -48,9 +52,14 @@ g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
   M3/src/Warning.cpp M3/src/SortStats.cpp M3/tests/stay_summary_test.cpp `
   -o build/stay_summary_test.exe
 .\build\stay_summary_test.exe
+
+g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
+  -I M2/src -I M3/src M2/src/RecordList.cpp M2/src/FileStorage.cpp `
+  M3/src/DormCheck.cpp M3/tests/dorm_check_test.cpp -o build/dorm_check_test.exe
+.\build\dorm_check_test.exe
 ```
 
-预期输出分别为 `通过 27 项，失败 0 项`、`通过 64 项，失败 0 项` 和 `通过 30 项，失败 0 项`。
+预期输出分别为 `通过 27 项，失败 0 项`、`通过 64 项，失败 0 项`、`通过 30 项，失败 0 项` 和 `通过 34 项，失败 0 项`。
 
 ## 在寝时长按日/月汇总口径（12/28 补充）
 
