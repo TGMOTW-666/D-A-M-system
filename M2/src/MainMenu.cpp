@@ -1,6 +1,7 @@
 #include "MainMenu.h"
 
 #include "DataSearch.h"
+#include "DormCheckMenu.h"
 #include "RecordMenu.h"
 #include "SortStats.h"
 #include "Warning.h"
@@ -49,6 +50,7 @@ void showMainMenu() {
     std::cout << "  4. 另存为\n";
     std::cout << "  5. 特色功能（配对校验、晚归/未归预警）\n";
     std::cout << "  6. 排序与统计（排序、进出人次、在寝时长）\n";
+    std::cout << "  7. 查寝点名（按时间查看在寝情况）\n";
     std::cout << "  0. 退出\n";
     std::cout << "请选择：";
 }
@@ -123,6 +125,8 @@ void mainMenu(RecordList& records, std::string& dataPath, bool& modified) {
             featureMenu(records);
         } else if (choice == 6) {
             sortStatsMenu(records, modified);
+        } else if (choice == 7) {
+            dormCheckMenu(records);
         } else {
             std::cout << "没有这个选项，请重新选择。\n";
         }

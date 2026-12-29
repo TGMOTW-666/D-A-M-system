@@ -1,6 +1,6 @@
 // D-A-M-system 主程序入口（M3）
 // 编译（仓库根目录）：
-//   g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 -I M2/src -I M3/src -DDAM_SEARCH_NO_MAIN M2/src/RecordList.cpp M2/src/FileStorage.cpp M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M3/src/Warning.cpp M3/src/SortStats.cpp M2/src/main.cpp -o build/DAM.exe
+//   g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 -I M2/src -I M3/src -DDAM_SEARCH_NO_MAIN M2/src/RecordList.cpp M2/src/FileStorage.cpp M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M3/src/Warning.cpp M3/src/SortStats.cpp M3/src/DormCheck.cpp M3/src/DormCheckMenu.cpp M2/src/main.cpp -o build/DAM.exe
 
 #include "MainMenu.h"
 #include "storage.h"

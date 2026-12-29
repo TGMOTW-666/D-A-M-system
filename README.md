@@ -15,9 +15,9 @@
 | --- | --- | --- |
 | M1 设计阶段 | 场景定义书、数据文件格式说明、功能模块图、样例数据 | 已完成，已有 `M1-功能模块图`、`M1-场景定义书`、`M1-数据文件格式说明`、`M1-数据查询功能模块图` 标签 |
 | M2 基础实现阶段 | 单链表、文件加载与保存、基础查询和增删改 | 已完成：单链表、文件加载/保存、主菜单、按姓名/学号查询、登记/修改/删除/查看，存储模块 64 项自测通过 |
-| M3 完整实现阶段 | 全部功能、测试用例、调试记录、设计报告 | 已完成：查询入口补全，特色功能、排序与统计均已接入；存储自测 64 项、特色功能自测 27 项、排序统计自测 64 项、在寝时长汇总自测 30 项全部通过。12/28 补充：学生统计可按进楼日期/月份查看在寝时长汇总；测试用例表、调试记录和设计报告已齐 |
+| M3 完整实现阶段 | 全部功能、测试用例、调试记录、设计报告 | 已完成：查询入口补全，特色功能、排序与统计、查寝点名均已接入；存储自测 64 项、特色功能自测 27 项、排序统计自测 64 项、在寝时长汇总自测 30 项、查寝点名自测 34 项全部通过。12/28 补充学生统计按进楼日期/月份查看在寝时长汇总；12/29 查寝点名前端菜单接入完成；测试用例表、调试记录和设计报告已齐 |
 
-> 程序入口为 `M2/src/main.cpp`，编译后得到 `build/DAM.exe`：启动时输入数据文件路径（直接回车使用 `data/records.csv`），进入主菜单后可查询、登记/修改/删除记录、保存、另存为、使用特色功能、排序与统计，退出时有修改会自动保存。查询、特色功能、排序与统计分别位于主菜单第 1、5、6 项；第 6 项 → 7（按学生统计）会同时显示该生按进楼日期、进楼月份汇总的在寝时长。
+> 程序入口为 `M2/src/main.cpp`，编译后得到 `build/DAM.exe`：启动时输入数据文件路径（直接回车使用 `data/records.csv`），进入主菜单后可查询、登记/修改/删除记录、保存、另存为、使用特色功能、排序与统计、查寝点名，退出时有修改会自动保存。查询、特色功能、排序与统计、查寝点名分别位于主菜单第 1、5、6、7 项；第 6 项 → 7（按学生统计）会同时显示该生按进楼日期、进楼月份汇总的在寝时长。
 >
 > 仓库标签：M1 阶段已有 `M1-*` 系列标签；M2、M3 的标签在对应阶段收尾后补打。
 
@@ -45,7 +45,8 @@
 - 记录管理支持登记（字段校验、自动编号）、修改、删除（删除前确认）和查看全部。
 - 特色功能支持进出配对校验、晚归/未归预警名单与导出。
 - 主菜单排序支持按时间升序/降序、学号升序、寝室号升序调整主链表节点顺序；统计支持每日进出人次、某寝室某日进出人次、某学生进出次数与在寝时长、晚归/未归人数；学生统计还可按进楼日期、进楼月份汇总在寝时长（12/28 补充）。
-- 存储自测、特色功能自测、排序统计自测和在寝时长汇总自测分别覆盖主样例、错误样例、保存回读、链表操作、CSV 边界、中文路径、预警规则、排序统计规则和按日/按月汇总口径。
+- 查寝点名支持按指定时间点显示在寝、外出、无记录人数，分类分页查看学生名单和全部明细，并可导出 CSV 结果（12/29 补充）。
+- 存储自测、特色功能自测、排序统计自测、在寝时长汇总自测和查寝点名自测分别覆盖主样例、错误样例、保存回读、链表操作、CSV 边界、中文路径、预警规则、排序统计规则、按日/按月汇总口径和查寝状态还原规则；查寝点名另做了主菜单界面联调。
 
 ## 仓库结构
 
@@ -59,7 +60,7 @@ D-A-M-system/
 ├── M2/
 │   ├── src/
 │   │   ├── main.cpp                  # 主程序入口
-│   │   ├── MainMenu.h / .cpp         # 主菜单：查询、记录管理、保存、另存为、特色功能、排序与统计、退出
+│   │   ├── MainMenu.h / .cpp         # 主菜单：查询、记录管理、保存、另存为、特色功能、排序与统计、查寝点名、退出
 │   │   ├── RecordMenu.h / .cpp       # 登记、修改、删除、查看全部记录
 │   │   ├── DataSearch.h / .cpp       # 多条件查询、结果排序查看、导出与按宿舍统计（带独立自测入口）
 │   │   ├── Record.h                   # 单条进出记录（11 个字段）
@@ -73,11 +74,14 @@ D-A-M-system/
 │   ├── README.md                    # M3 阶段说明
 │   ├── src/
 │   │   ├── Warning.h / .cpp         # 配对校验、晚归/未归预警、预警导出
-│   │   └── SortStats.h / .cpp       # 主链表排序、每日/寝室/学生统计、按日/月时长汇总与菜单
+│   │   ├── SortStats.h / .cpp       # 主链表排序、每日/寝室/学生统计、按日/月时长汇总与菜单
+│   │   ├── DormCheck.h / .cpp       # 查寝点名数据层：指定时间点的在寝/外出/无记录快照
+│   │   └── DormCheckMenu.h / .cpp   # 查寝点名前端：汇总、分类名单、分页、导出
 │   ├── tests/
 │   │   ├── feature_test.cpp         # 特色功能自测（27 项）
 │   │   ├── sort_stats_test.cpp      # 排序与统计自测（64 项）
-│   │   └── stay_summary_test.cpp    # 在寝时长按日/月汇总自测（30 项）
+│   │   ├── stay_summary_test.cpp    # 在寝时长按日/月汇总自测（30 项）
+│   │   └── dorm_check_test.cpp      # 查寝点名自测（34 项）
 │   └── docs/
 │       ├── 测试用例表-数据存储与特色功能.md
 │       ├── 调试记录-数据存储与特色功能.md
@@ -86,7 +90,9 @@ D-A-M-system/
 │       ├── 调试记录-排序统计与主菜单.md
 │       ├── 设计报告-排序统计与主菜单.md
 │       ├── 测试用例表-在寝时长汇总.md
-│       └── 调试记录-统计扩展与集成验收.md
+│       ├── 调试记录-统计扩展与集成验收.md
+│       ├── 接口说明-查寝点名.md
+│       └── 测试用例表-查寝点名前端.md
 ├── data/records.csv                 # 样例进出记录（1564 条）
 ├── 学生姓名表_600.txt               # 600 人样例名单（参考数据，暂不参与运行时加载）
 ├── 王子硕开发日志.md
@@ -146,8 +152,8 @@ D-A-M-system/
 mkdir build
 g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
   -I M2/src -I M3/src -DDAM_SEARCH_NO_MAIN M2/src/RecordList.cpp M2/src/FileStorage.cpp `
-  M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M3/src/Warning.cpp `
-  M3/src/SortStats.cpp M2/src/main.cpp `
+  M2/src/DataSearch.cpp M2/src/RecordMenu.cpp M2/src/MainMenu.cpp M2/src/main.cpp `
+  M3/src/Warning.cpp M3/src/SortStats.cpp M3/src/DormCheck.cpp M3/src/DormCheckMenu.cpp `
   -o build/DAM.exe
 .\build\DAM.exe
 ```
@@ -165,6 +171,7 @@ g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
 4. 另存为
 5. 特色功能（配对校验、晚归/未归预警）
 6. 排序与统计
+7. 查寝点名（按时间查看在寝情况）
 0. 退出（有修改时自动保存）
 ```
 
@@ -239,7 +246,24 @@ g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
 
 覆盖同一进楼日多段配对累加、跨天/跨月/跨年配对按进楼日期或月份归属、无有效配对时输出为空，以及样例数据核对：250070 在 2026-12-01 为 376 分钟、240124 在 2026-12-03 为 917 分钟、240001 在 2026-12-06 为 277 分钟；全表 600 名学生的按日/按月汇总之和均等于各自总时长，全表合计 197432 分钟、464 对。详细用例见 [`M3/docs/测试用例表-在寝时长汇总.md`](M3/docs/测试用例表-在寝时长汇总.md)。
 
-> 本仓库代码目前不使用 C++17 专有特性，旧版 MinGW（如 Dev-C++ 自带 g++ 4.9.2）也可以用 `-std=c++11` 编译同一份源码；本机已验证主程序、存储自测、特色功能自测、排序统计自测和在寝时长汇总自测均可按 `-std=c++11` 编译通过。正式构建仍建议按项目约定使用 `-std=c++17`。
+### 查寝点名自测
+
+```powershell
+g++ -std=c++17 -Wall -Wextra -finput-charset=UTF-8 -fexec-charset=UTF-8 `
+  -I M2/src -I M3/src M2/src/RecordList.cpp M2/src/FileStorage.cpp `
+  M3/src/DormCheck.cpp M3/tests/dorm_check_test.cpp -o build/dorm_check_test.exe
+.\build\dorm_check_test.exe
+```
+
+预期最后一行输出：
+
+```text
+通过 34 项，失败 0 项
+```
+
+覆盖时间格式与闰年、23:00 整点边界、无记录学生、非法时间、空链表、汇总、排序、导出 CSV 格式，以及样例数据 12-06 和 12-13 两组查寝结果。前端菜单第 7 项的界面联调、分页、导出、EOF 和回归测试见 [`M3/docs/测试用例表-查寝点名前端.md`](M3/docs/测试用例表-查寝点名前端.md)。
+
+> 本仓库代码目前不使用 C++17 专有特性，旧版 MinGW（如 Dev-C++ 自带 g++ 4.9.2）也可以用 `-std=c++11` 编译同一份源码；本机已验证主程序、存储自测、特色功能自测、排序统计自测、在寝时长汇总自测和查寝点名自测均可按 `-std=c++11` 编译通过。正式构建仍建议按项目约定使用 `-std=c++17`。
 
 ## 存储模块对外接口
 
@@ -271,6 +295,8 @@ void clearList(RecordList& list);
 
 排序与统计接口在 [`M3/src/SortStats.h`](M3/src/SortStats.h)：`isValidDateText`、`getDailyStat`、`getDormDailyStat`、`getStudentStayStat`、`summarizeStayByDay`、`summarizeStayByMonth`、`formatStayDuration`、`sortStatsMenu`，结构体包括 `DailyStat`、`DormDailyStat`、`StudentStayStat`、`StayPair` 和 `StayPeriodTotal`。`summarizeStayByDay` / `summarizeStayByMonth` 把 `StudentStayStat::pairs` 按进楼日期/月份汇总为 `StayPeriodTotal`（`period`、`pairCount`、`minutes`），跨天或跨月的配对整段计入进楼当天/当月；子菜单第 7 项在总时长之后同时显示这两张汇总表。
 
+查寝点名数据接口在 [`M3/src/DormCheck.h`](M3/src/DormCheck.h)：`isValidCheckTime`、`runDormCheck`、`summarizeDormCheck`、`exportDormCheck`，结构体为 `DormCheckEntry` 和 `DormCheckSummary`。前端入口在 [`M3/src/DormCheckMenu.h`](M3/src/DormCheckMenu.h) 的 `dormCheckMenu(const RecordList&)`，对应主菜单第 7 项；具体口径和导出格式见 [`M3/docs/接口说明-查寝点名.md`](M3/docs/接口说明-查寝点名.md)。
+
 ## 编码约定
 
 - 所有 `.cpp`、`.h` 和 Markdown 文档使用 UTF-8 无 BOM，不要提交乱码或 GBK 文件。
@@ -293,14 +319,15 @@ void clearList(RecordList& list);
 - M3 设计报告（排序统计与主菜单）：[`M3/docs/设计报告-排序统计与主菜单.md`](M3/docs/设计报告-排序统计与主菜单.md)
 - M3 测试用例表（在寝时长汇总）：[`M3/docs/测试用例表-在寝时长汇总.md`](M3/docs/测试用例表-在寝时长汇总.md)
 - M3 调试记录（统计扩展与集成验收）：[`M3/docs/调试记录-统计扩展与集成验收.md`](M3/docs/调试记录-统计扩展与集成验收.md)
-- M3 接口说明（查寝点名，前端接入用）：[`M3/docs/接口说明-查寝点名.md`](M3/docs/接口说明-查寝点名.md)
+- M3 接口说明（查寝点名，前端实现与接口）：[`M3/docs/接口说明-查寝点名.md`](M3/docs/接口说明-查寝点名.md)
+- M3 测试用例表（查寝点名前端）：[`M3/docs/测试用例表-查寝点名前端.md`](M3/docs/测试用例表-查寝点名前端.md)
 
 ## 团队分工
 
 | 成员 | 主要分工 | 开发日志 |
 | --- | --- | --- |
 | 王子硕 | 场景定义书、样例数据、单链表与存储模块、M3 特色功能（配对校验、晚归/未归预警）、查寝点名后端与数据存储测试 | [`王子硕开发日志.md`](王子硕开发日志.md) |
-| 吕晨扬 | 数据文件格式说明、主程序入口与主菜单、记录管理菜单、M3 排序与统计菜单、相关测试与文档 | [`吕晨扬开发日志.md`](吕晨扬开发日志.md) |
+| 吕晨扬 | 数据文件格式说明、主程序入口与主菜单、记录管理菜单、M3 排序与统计菜单、查寝点名前端接入、相关测试与文档 | [`吕晨扬开发日志.md`](吕晨扬开发日志.md) |
 | 李金金 | 功能模块图、M2 数据输入输出（加载/保存/中文路径）、集成自测与 README、M3 统计扩展（在寝时长按日/月汇总）与集成验收 | [`李金金开发日志.md`](李金金开发日志.md) |
 | 郭昊鑫 | 数据查询模块（多条件查询、统计、导出）与查询功能设计 | [`郭昊鑫开发日志.md`](郭昊鑫开发日志.md) |
 
@@ -310,4 +337,4 @@ void clearList(RecordList& list);
 
 1. 阶段标签：M2 代码已齐，待补打标签；M3 收尾后同样补打。
 2. 《数据查询功能模块图》已按当前单文件 11 列 CSV 和 `RecordList` 口径同步修订，旧版 `students.txt` / `records.txt` 说明仅作为历史设计记录保留在各自开发日志中。
-3. **查寝点名（指定时间点历史在寝快照）后端已完成并自测（`M3/src/DormCheck.*`，34 项断言），但还没接主菜单/显示**；前端接入说明见 [`M3/docs/接口说明-查寝点名.md`](M3/docs/接口说明-查寝点名.md)。接入后要在本 README 的编译命令里加 `M3/src/DormCheck.cpp`，并补功能说明、测试用例表。
+3. 查寝点名已接入主菜单第 7 项（`M3/src/DormCheckMenu.*`），无独立学生表、“无记录”不等同于当时不在校等限制见 [`M3/docs/接口说明-查寝点名.md`](M3/docs/接口说明-查寝点名.md)。
