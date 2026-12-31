@@ -138,12 +138,14 @@ void dormCheckMenu(const RecordList& records) {
     std::cout << "查寝时间：" << checkTime << "\n";
     std::cout << "学生总数 " << summary.total << "，在寝 " << summary.inDorm
               << "，外出 " << summary.outDorm << "，无记录 " << summary.noRecord << "\n";
+    std::cout << "说明：无记录只表示该时间点前没有进出记录，不等同于当时不在校。\n";
 
     while (true) {
-        std::cout << "\n  1. 在寝名单\n";
-        std::cout << "  2. 外出名单\n";
-        std::cout << "  3. 无记录名单\n";
-        std::cout << "  4. 全部明细\n";
+        std::cout << "\n  查寝时间：" << checkTime << "\n";
+        std::cout << "  1. 在寝名单（" << summary.inDorm << " 人）\n";
+        std::cout << "  2. 外出名单（" << summary.outDorm << " 人）\n";
+        std::cout << "  3. 无记录名单（" << summary.noRecord << " 人）\n";
+        std::cout << "  4. 全部明细（" << summary.total << " 人）\n";
         std::cout << "  5. 导出结果\n";
         std::cout << "  0. 返回主菜单\n";
         std::cout << "请选择：";

@@ -1054,7 +1054,7 @@ void doStatsByDorm(RecordList& records) {
 // 数据搜索模块菜单：供主程序调用，也可由本文件自带的 main 直接调用。
 void dataSearchMenu(RecordList& records) {
     while (true) {
-        std::cout << "\n===== 数据搜索模块 =====\n";
+        std::cout << "\n---------- 数据查询 ----------\n";
         std::cout << "--- 学生信息查询 ---\n";
         std::cout << "1. 按姓名搜索（模糊）\n";
         std::cout << "2. 按学号查找学生（精确）\n";
@@ -1071,8 +1071,8 @@ void dataSearchMenu(RecordList& records) {
         std::cout << "11. 导出上一次查询结果\n";
         std::cout << "--- 统计 ---\n";
         std::cout << "12. 按宿舍统计\n";
-        std::cout << "0. 返回上级菜单\n";
-        std::cout << "请输入选择：";
+        std::cout << "0. 返回主菜单\n";
+        std::cout << "请选择：";
         std::string line;
         if (!std::getline(std::cin, line)) {
             return;   // 输入结束（例如重定向的输入用完了）
@@ -1081,7 +1081,7 @@ void dataSearchMenu(RecordList& records) {
         int choice = 0;
         char extra = 0;
         if (!(iss >> choice) || (iss >> extra)) {
-            std::cout << "输入有误，请输入数字！\n";
+            std::cout << "输入有误，请输入数字。\n";
             continue;
         }
 
@@ -1140,7 +1140,7 @@ int main(int argc, char* argv[]) {
 
     dataSearchMenu(records);
 
-    std::cout << "数据搜索模块已退出。\n";
+    std::cout << "数据查询已退出。\n";
     return 0;
 }
 #endif

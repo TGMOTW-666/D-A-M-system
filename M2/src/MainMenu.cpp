@@ -42,16 +42,20 @@ int readChoice() {
     return choice;
 }
 
-void showMainMenu() {
+void showMainMenu(const RecordList& records, const std::string& dataPath, bool modified) {
     std::cout << "\n========== 宿舍进出信息管理系统 ==========\n";
-    std::cout << "  1. 数据查询（姓名/学号）\n";
-    std::cout << "  2. 记录管理\n";
+    std::cout << "数据文件：" << dataPath << "\n";
+    std::cout << "记录数：" << records.count << " 条    状态："
+              << (modified ? "有未保存修改" : "无未保存修改") << "\n";
+    std::cout << "------------------------------------------\n";
+    std::cout << "  1. 数据查询（多条件、在寝状态、排序、导出、统计）\n";
+    std::cout << "  2. 记录管理（登记、修改、删除、查看全部）\n";
     std::cout << "  3. 保存\n";
     std::cout << "  4. 另存为\n";
     std::cout << "  5. 特色功能（配对校验、晚归/未归预警）\n";
     std::cout << "  6. 排序与统计（排序、进出人次、在寝时长）\n";
     std::cout << "  7. 查寝点名（按时间查看在寝情况）\n";
-    std::cout << "  0. 退出\n";
+    std::cout << "  0. 退出（有修改时自动保存）\n";
     std::cout << "请选择：";
 }
 
@@ -72,7 +76,7 @@ bool autoSaveOnExit(const RecordList& records, const std::string& dataPath, bool
 
 void mainMenu(RecordList& records, std::string& dataPath, bool& modified) {
     while (true) {
-        showMainMenu();
+        showMainMenu(records, dataPath, modified);
         int choice = readChoice();
 
         if (choice == kInputEnd) {
