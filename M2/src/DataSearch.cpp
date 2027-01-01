@@ -286,6 +286,14 @@ static void rememberQuery(const std::string& desc) {
     g_lastQueryDesc = desc;
 }
 
+// 清空"上一次查询结果"。主菜单的其它功能（记录管理）可能增删改记录、释放结点，
+// 所以每次进入/离开查询菜单都要丢掉旧结果集，否则里面的指针会悬空。
+static void resetLastResult() {
+    clearSearchResult(g_lastResult);
+    g_hasLastResult = false;
+    g_lastQueryDesc.clear();
+}
+
 // ==================== 多条件筛选（学号前缀 / 宿舍 / 性别 / 日期范围） ====================
 
 // 筛选条件：空字符串表示该条件不限
@@ -1053,6 +1061,7 @@ void doStatsByDorm(RecordList& records) {
 
 // 数据搜索模块菜单：供主程序调用，也可由本文件自带的 main 直接调用。
 void dataSearchMenu(RecordList& records) {
+    resetLastResult();   // 上一次的结果指针可能已被“记录管理”的增删改弄失效
     while (true) {
         std::cout << "\n---------- 数据查询 ----------\n";
         std::cout << "--- 学生信息查询 ---\n";
@@ -1086,6 +1095,7 @@ void dataSearchMenu(RecordList& records) {
         }
 
         if (choice == 0) {
+            resetLastResult();   // 离开查询菜单时不留指向主链表结点的指针
             return;
         } else if (choice == 1) {
             doSearchByName(records);
